@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Card, Form, Input, Button, Select, Slider, InputNumber, message, Space, Typography, Spin, Modal, Alert, Grid, Tabs, List, Tag, Popconfirm, Empty, Row, Col } from 'antd';
+import { Card, Form, Input, Button, Select, Slider, InputNumber, message, Space, Typography, Spin, Modal, Alert, Grid, Tabs, List, Tag, Popconfirm, Empty, Row, Col, AutoComplete } from 'antd';
 import { SaveOutlined, DeleteOutlined, ReloadOutlined, InfoCircleOutlined, CheckCircleOutlined, CloseCircleOutlined, ThunderboltOutlined, PlusOutlined, EditOutlined, CopyOutlined, WarningOutlined } from '@ant-design/icons';
 import { settingsApi, mcpPluginApi } from '../services/api';
 import type { SettingsUpdate, APIKeyPreset, PresetCreateRequest, APIKeyPresetConfig } from '../types';
@@ -272,7 +272,7 @@ export default function SettingsPage() {
 
   const apiProviders = [
     { value: 'openai', label: 'OpenAI Compatible', defaultUrl: 'https://api.openai.com/v1' },
-    // { value: 'anthropic', label: 'Anthropic (Claude)', defaultUrl: 'https://api.anthropic.com' },
+    { value: 'anthropic', label: 'Anthropic (Claude)', defaultUrl: 'https://api.anthropic.com' },
     { value: 'gemini', label: 'Google Gemini', defaultUrl: 'https://generativelanguage.googleapis.com/v1beta' },
   ];
 
@@ -1097,18 +1097,29 @@ export default function SettingsPage() {
                             name="llm_model"
                             rules={[{ required: true, message: '请输入或选择模型名称' }]}
                           >
-                            <Select
+                            <AutoComplete
                               size={isMobile ? 'middle' : 'large'}
-                              showSearch
-                              placeholder={isMobile ? "选择模型" : "输入模型名称或点击获取"}
-                              optionFilterProp="label"
-                              loading={fetchingModels}
                               onFocus={handleModelSelectFocus}
-                              filterOption={(input, option) =>
-                                (option?.label ?? '').toLowerCase().includes(input.toLowerCase()) ||
-                                (option?.description ?? '').toLowerCase().includes(input.toLowerCase())
+                              options={modelOptions.map(model => ({
+                                value: model.value,
+                                label: (
+                                  <div>
+                                    <div style={{ fontWeight: 500, fontSize: isMobile ? '13px' : '14px' }}>{model.label}</div>
+                                    {model.description && (
+                                      <div style={{ fontSize: isMobile ? '11px' : '12px', color: '#8c8c8c', marginTop: '2px' }}>
+                                        {model.description}
+                                      </div>
+                                    )}
+                                  </div>
+                                ),
+                                'data-label': model.label, // for filtering
+                                'data-description': model.description // for filtering
+                              }))}
+                              filterOption={(inputValue, option) =>
+                                (option?.['data-label'] ?? '').toLowerCase().includes(inputValue.toLowerCase()) ||
+                                (option?.['data-description'] ?? '').toLowerCase().includes(inputValue.toLowerCase())
                               }
-                              dropdownRender={(menu) => (
+                              popupRender={(menu) => (
                                 <>
                                   {menu}
                                   {fetchingModels && (
@@ -1121,72 +1132,46 @@ export default function SettingsPage() {
                                       未能获取到模型列表，请检查 API 配置
                                     </div>
                                   )}
-                                  {!fetchingModels && modelOptions.length === 0 && !modelsFetched && (
-                                    <div style={{ padding: '8px 12px', color: 'var(--color-text-secondary)', textAlign: 'center', fontSize: isMobile ? '12px' : '14px' }}>
-                                      点击输入框自动获取模型列表
-                                    </div>
-                                  )}
                                 </>
                               )}
-                              notFoundContent={
-                                fetchingModels ? (
-                                  <div style={{ padding: '8px 12px', textAlign: 'center', fontSize: isMobile ? '12px' : '14px' }}>
-                                    <Spin size="small" /> 加载中...
-                                  </div>
-                                ) : (
-                                  <div style={{ padding: '8px 12px', color: 'var(--color-text-secondary)', textAlign: 'center', fontSize: isMobile ? '12px' : '14px' }}>
-                                    未找到匹配的模型
-                                  </div>
-                                )
-                              }
-                              suffixIcon={
-                                !isMobile ? (
-                                  <div
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      if (!fetchingModels) {
-                                        setModelsFetched(false);
-                                        handleFetchModels(false);
-                                      }
-                                    }}
-                                    style={{
-                                      cursor: fetchingModels ? 'not-allowed' : 'pointer',
-                                      display: 'flex',
-                                      alignItems: 'center',
-                                      padding: '0 4px',
-                                      height: '100%',
-                                      marginRight: -8
-                                    }}
-                                    title="重新获取模型列表"
-                                  >
-                                    <Button
-                                      type="text"
-                                      size="small"
-                                      icon={<ReloadOutlined />}
-                                      loading={fetchingModels}
-                                      style={{ pointerEvents: 'none' }}
+                            >
+                              <Input
+                                size={isMobile ? 'middle' : 'large'}
+                                placeholder={isMobile ? "选择或输入模型" : "输入模型名称或点击获取"}
+                                suffix={
+                                  !isMobile ? (
+                                    <div
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        if (!fetchingModels) {
+                                          setModelsFetched(false);
+                                          handleFetchModels(false);
+                                        }
+                                      }}
+                                      style={{
+                                        cursor: fetchingModels ? 'not-allowed' : 'pointer',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        padding: '0 4px',
+                                        height: '100%',
+                                        marginRight: -8
+                                      }}
+                                      title="重新获取模型列表"
                                     >
-                                      刷新
-                                    </Button>
-                                  </div>
-                                ) : undefined
-                              }
-                              options={modelOptions.map(model => ({
-                                value: model.value,
-                                label: model.label,
-                                description: model.description
-                              }))}
-                              optionRender={(option) => (
-                                <div>
-                                  <div style={{ fontWeight: 500, fontSize: isMobile ? '13px' : '14px' }}>{option.data.label}</div>
-                                  {option.data.description && (
-                                    <div style={{ fontSize: isMobile ? '11px' : '12px', color: '#8c8c8c', marginTop: '2px' }}>
-                                      {option.data.description}
+                                      <Button
+                                        type="text"
+                                        size="small"
+                                        icon={<ReloadOutlined />}
+                                        loading={fetchingModels}
+                                        style={{ pointerEvents: 'none' }}
+                                      >
+                                        刷新
+                                      </Button>
                                     </div>
-                                  )}
-                                </div>
-                              )}
-                            />
+                                  ) : undefined
+                                }
+                              />
+                            </AutoComplete>
                           </Form.Item>
 
                           <Form.Item
